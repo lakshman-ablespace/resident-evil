@@ -1,0 +1,1192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Resident Evil — Biohazard Archive</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=JetBrains+Mono:wght@300;400;500;700&family=Oswald:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<script src="https://unpkg.com/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://unpkg.com/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+
+<style>
+  /* ============ DESIGN TOKENS ============ */
+  :root{
+    --ink-000:#050505;
+    --ink-050:#0a0a0a;
+    --ink-100:#111010;
+    --ink-200:#1a1817;
+    --ink-300:#2a2624;
+    --bone-100:#e8e2d4;
+    --bone-200:#c9bfa8;
+    --bone-400:#6b6558;
+    --blood-900:#2a0606;
+    --blood-800:#4a0a0a;
+    --blood-700:#6b0d0d;
+    --blood-600:#8b0000;
+    --blood-500:#a31212;
+    --blood-400:#c41e1e;
+    --metal-400:#6b6b6b;
+    --metal-300:#8a8a8a;
+
+    --grain-amount:0.35;
+
+    --ff-display:"Cormorant Garamond", "Times New Roman", serif;
+    --ff-title:"Oswald", Impact, sans-serif;
+    --ff-mono:"JetBrains Mono", ui-monospace, monospace;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--ink-000);color:var(--bone-100);font-family:var(--ff-display);-webkit-font-smoothing:antialiased}
+  html{scroll-behavior:auto}
+  body{overflow-x:hidden;cursor:none;min-height:100vh}
+
+  ::selection{background:var(--blood-700);color:var(--bone-100)}
+
+  /* ============ SOFT-RED CUSTOM CURSOR ============ */
+  .cursor-glow{
+    position:fixed;top:0;left:0;width:520px;height:520px;
+    pointer-events:none;z-index:9998;
+    transform:translate(-50%,-50%);
+    background:radial-gradient(circle, rgba(195,30,30,0.28) 0%, rgba(139,0,0,0.14) 22%, rgba(80,0,0,0.05) 45%, transparent 70%);
+    mix-blend-mode:screen;
+    transition:opacity .5s ease;
+  }
+  .cursor-dot{
+    position:fixed;top:0;left:0;width:6px;height:6px;border-radius:50%;
+    background:#ff3b3b;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);
+    box-shadow:0 0 12px #ff2a2a, 0 0 24px rgba(255,40,40,.6);
+  }
+  .cursor-ring{
+    position:fixed;top:0;left:0;width:36px;height:36px;border-radius:50%;
+    border:1px solid rgba(255,80,80,.55);pointer-events:none;z-index:9999;
+    transform:translate(-50%,-50%);
+  }
+  @media (pointer:coarse){
+    body{cursor:auto}
+    .cursor-glow,.cursor-dot,.cursor-ring{display:none}
+  }
+
+  /* ============ GRAIN + SCRATCHES OVERLAY ============ */
+  .grain{
+    position:fixed;inset:-10%;pointer-events:none;z-index:9995;
+    opacity:var(--grain-amount);
+    mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.6' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.9  0 0 0 0 0.85  0 0 0 0 0.78  0 0 0 1 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.9'/></svg>");
+    animation:grainShift 1.6s steps(6) infinite;
+  }
+  @keyframes grainShift{
+    0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-3%)}60%{transform:translate(-2%,-2%)}80%{transform:translate(3%,3%)}100%{transform:translate(0,0)}
+  }
+  .scratches{
+    position:fixed;inset:0;pointer-events:none;z-index:9996;
+    opacity:calc(var(--grain-amount) * 0.7);
+    background-image:
+      linear-gradient(92deg, transparent 0%, transparent 14%, rgba(200,200,200,.04) 14.1%, rgba(200,200,200,.04) 14.2%, transparent 14.3%),
+      linear-gradient(98deg, transparent 0%, transparent 37%, rgba(200,200,200,.06) 37.05%, transparent 37.12%),
+      linear-gradient(87deg, transparent 0%, transparent 62%, rgba(180,180,180,.03) 62.1%, transparent 62.25%),
+      linear-gradient(91deg, transparent 0%, transparent 78%, rgba(200,200,200,.05) 78.05%, transparent 78.1%);
+    mix-blend-mode:screen;
+  }
+  .vignette{
+    position:fixed;inset:0;pointer-events:none;z-index:9994;
+    background:radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.55) 85%, rgba(0,0,0,.9) 100%);
+  }
+
+  /* ============ STICKY NAV ============ */
+  .nav{
+    position:fixed;top:0;left:0;right:0;z-index:1000;
+    padding:18px 32px;
+    display:flex;justify-content:space-between;align-items:center;
+    transition:background .4s ease, border-color .4s ease, padding .4s ease;
+    border-bottom:1px solid transparent;
+  }
+  .nav.scrolled{
+    background:rgba(5,5,5,.78);
+    backdrop-filter:blur(8px) saturate(1.1);
+    -webkit-backdrop-filter:blur(8px) saturate(1.1);
+    border-bottom:1px solid rgba(139,0,0,.25);
+    padding:12px 32px;
+  }
+  .nav-brand{
+    font-family:var(--ff-mono);font-size:11px;letter-spacing:.32em;
+    color:var(--bone-200);text-transform:uppercase;
+    display:flex;align-items:center;gap:10px;
+  }
+  .nav-brand::before{
+    content:"";display:inline-block;width:8px;height:8px;border-radius:50%;
+    background:#ff2a2a;box-shadow:0 0 10px #ff2a2a;
+    animation:recBlink 1.4s ease-in-out infinite;
+  }
+  @keyframes recBlink{0%,100%{opacity:1}50%{opacity:.2}}
+  .nav-links{display:flex;gap:30px;list-style:none;font-family:var(--ff-mono);font-size:11px;letter-spacing:.3em}
+  .nav-links a{color:var(--bone-400);text-decoration:none;text-transform:uppercase;transition:color .2s;position:relative;padding:4px 0}
+  .nav-links a:hover{color:var(--bone-100)}
+  .nav-links a::after{content:"";position:absolute;left:0;bottom:-2px;width:0;height:1px;background:var(--blood-500);transition:width .3s ease}
+  .nav-links a:hover::after{width:100%}
+  .nav-cta{
+    font-family:var(--ff-mono);font-size:11px;letter-spacing:.3em;text-transform:uppercase;
+    color:var(--bone-100);background:transparent;border:1px solid var(--blood-700);
+    padding:10px 18px;cursor:none;transition:all .25s;
+  }
+  .nav-cta:hover{background:var(--blood-800);border-color:var(--blood-500);box-shadow:0 0 18px rgba(195,30,30,.4)}
+
+  /* ============ HERO ============ */
+  .hero{
+    position:relative;min-height:100vh;width:100%;
+    display:flex;align-items:center;justify-content:center;
+    overflow:hidden;
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 45%, rgba(90,8,8,.5) 0%, transparent 60%),
+      radial-gradient(ellipse at 50% 100%, rgba(139,0,0,.25) 0%, transparent 50%),
+      linear-gradient(#050505,#0a0505);
+  }
+  .hero-bg{
+    position:absolute;inset:0;opacity:.55;
+    background-image:
+      linear-gradient(180deg, rgba(5,5,5,.4) 0%, rgba(5,5,5,.2) 40%, rgba(5,5,5,.85) 85%, rgba(5,5,5,1) 100%),
+      url('https://images.pexels.com/photos/3299386/pexels-photo-3299386.jpeg');
+    background-size:cover;
+    background-position:center;
+    filter:grayscale(.3) contrast(1.05) brightness(.7);
+  }
+  .hero-bg::after{
+    content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(0deg, transparent 0 3px, rgba(0,0,0,.25) 3px 4px);
+    mix-blend-mode:multiply;pointer-events:none;
+  }
+  /* flicker emergency light */
+  .hero-light{
+    position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse 60% 50% at 50% 40%, rgba(255,40,40,.18) 0%, rgba(139,0,0,.08) 40%, transparent 70%);
+    mix-blend-mode:screen;
+    animation:flicker 5s infinite;
+  }
+  @keyframes flicker{
+    0%,100%{opacity:.9}
+    3%{opacity:.3}6%{opacity:.9}
+    32%{opacity:1}34%{opacity:.2}36%{opacity:.85}37%{opacity:.35}38%{opacity:.9}
+    70%{opacity:.7}72%{opacity:.15}74%{opacity:.95}
+    88%{opacity:.4}89%{opacity:.95}
+  }
+
+  .hero-content{position:relative;z-index:2;text-align:center;padding:0 24px;max-width:1200px;width:100%}
+  .hero-eyebrow{
+    font-family:var(--ff-mono);font-size:12px;letter-spacing:.5em;color:var(--bone-400);
+    text-transform:uppercase;margin-bottom:32px;
+    display:flex;align-items:center;justify-content:center;gap:16px;
+  }
+  .hero-eyebrow .line{width:48px;height:1px;background:var(--blood-700)}
+
+  .hero-title{
+    font-family:var(--ff-display);font-weight:500;
+    font-size:clamp(56px, 11vw, 180px);
+    line-height:.92;letter-spacing:-.02em;
+    color:var(--bone-100);
+    text-shadow:0 0 60px rgba(255,40,40,.08);
+    margin-bottom:8px;
+  }
+  .hero-title .word{display:inline-block;overflow:hidden;vertical-align:top}
+  .hero-title .word > span{display:inline-block}
+  .hero-title .italic{font-style:italic;color:var(--bone-200);font-weight:400}
+
+  .hero-sub{
+    font-family:var(--ff-mono);font-size:13px;letter-spacing:.45em;color:var(--bone-400);
+    text-transform:uppercase;margin-top:28px;
+  }
+  .hero-sub .rev{color:var(--blood-400);margin-right:8px}
+
+  .hero-cta-row{margin-top:64px;display:flex;gap:20px;justify-content:center;flex-wrap:wrap}
+  .btn{
+    font-family:var(--ff-mono);font-size:12px;letter-spacing:.4em;text-transform:uppercase;
+    padding:18px 40px;background:transparent;color:var(--bone-100);
+    border:1px solid var(--blood-600);cursor:none;
+    position:relative;transition:all .3s;overflow:hidden;
+  }
+  .btn::before{
+    content:"";position:absolute;inset:0;background:var(--blood-800);
+    transform:translateX(-101%);transition:transform .4s cubic-bezier(.8,0,.2,1);z-index:-1;
+  }
+  .btn:hover::before{transform:translateX(0)}
+  .btn:hover{border-color:var(--blood-400);box-shadow:0 0 32px rgba(195,30,30,.35)}
+  .btn-ghost{border-color:rgba(200,200,200,.2);color:var(--bone-200)}
+  .btn-ghost:hover{border-color:var(--bone-200);color:var(--bone-100)}
+  .btn-ghost::before{background:rgba(255,255,255,.05)}
+
+  .hero-scroll{
+    position:absolute;bottom:32px;left:50%;transform:translateX(-50%);
+    font-family:var(--ff-mono);font-size:10px;letter-spacing:.4em;color:var(--bone-400);
+    text-transform:uppercase;display:flex;flex-direction:column;align-items:center;gap:12px;
+  }
+  .hero-scroll .pipe{width:1px;height:40px;background:linear-gradient(180deg, var(--blood-600), transparent);animation:scrollPulse 2s ease-in-out infinite}
+  @keyframes scrollPulse{0%,100%{opacity:.3;transform:scaleY(.5);transform-origin:top}50%{opacity:1;transform:scaleY(1)}}
+
+  .hero-corner{
+    position:absolute;font-family:var(--ff-mono);font-size:10px;letter-spacing:.3em;
+    color:var(--bone-400);text-transform:uppercase;opacity:.7;
+  }
+  .hero-corner.tl{top:92px;left:32px}
+  .hero-corner.tr{top:92px;right:32px;text-align:right}
+  .hero-corner.bl{bottom:32px;left:32px}
+  .hero-corner.br{bottom:32px;right:32px;text-align:right}
+  .hero-corner .k{color:var(--blood-500)}
+
+  /* ============ SECTION CHROME ============ */
+  section{position:relative}
+  .section{padding:160px 32px;max-width:1400px;margin:0 auto}
+  .section-label{
+    font-family:var(--ff-mono);font-size:11px;letter-spacing:.5em;color:var(--blood-500);
+    text-transform:uppercase;margin-bottom:20px;
+    display:flex;align-items:center;gap:14px;
+  }
+  .section-label::before{content:"";width:40px;height:1px;background:var(--blood-600)}
+  .section-title{
+    font-family:var(--ff-display);font-weight:500;font-size:clamp(40px,6vw,80px);
+    line-height:1;letter-spacing:-.02em;color:var(--bone-100);margin-bottom:24px;
+  }
+  .section-title .italic{font-style:italic;color:var(--bone-200);font-weight:400}
+  .section-desc{
+    font-family:var(--ff-display);font-size:20px;line-height:1.6;color:var(--bone-200);
+    max-width:620px;
+  }
+
+  /* ============ ABOUT / TIMELINE ============ */
+  .about{
+    background:linear-gradient(180deg, #050505 0%, #080606 50%, #050505 100%);
+    border-top:1px solid rgba(139,0,0,.15);
+    border-bottom:1px solid rgba(139,0,0,.15);
+  }
+  .about-grid{display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:start}
+  .about-text p{font-family:var(--ff-display);font-size:19px;line-height:1.7;color:var(--bone-200);margin-bottom:18px}
+  .about-text p:first-of-type::first-letter{
+    font-size:72px;float:left;line-height:.9;margin:4px 10px 0 0;
+    color:var(--blood-500);font-style:italic;font-weight:500;
+  }
+  .about-stats{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:48px}
+  .stat .n{font-family:var(--ff-display);font-size:56px;font-weight:500;color:var(--bone-100);line-height:1}
+  .stat .n .sml{font-size:24px;color:var(--blood-500)}
+  .stat .l{font-family:var(--ff-mono);font-size:10px;letter-spacing:.3em;color:var(--bone-400);text-transform:uppercase;margin-top:8px}
+
+  .timeline{position:relative;padding-left:40px;border-left:1px solid rgba(139,0,0,.3)}
+  .tl-item{position:relative;padding-bottom:44px;opacity:0;transform:translateX(20px)}
+  .tl-item::before{
+    content:"";position:absolute;left:-46px;top:6px;width:11px;height:11px;
+    background:var(--ink-000);border:1px solid var(--blood-500);border-radius:50%;
+    box-shadow:0 0 12px rgba(195,30,30,.5);
+  }
+  .tl-year{font-family:var(--ff-mono);font-size:11px;letter-spacing:.35em;color:var(--blood-500);text-transform:uppercase}
+  .tl-title{font-family:var(--ff-display);font-size:26px;font-weight:500;color:var(--bone-100);margin:4px 0 6px;font-style:italic}
+  .tl-note{font-family:var(--ff-display);font-size:16px;color:var(--bone-400);line-height:1.5}
+
+  /* ============ GAMES CAROUSEL ============ */
+  .games{background:#050505;padding-bottom:200px}
+  .games-head{display:flex;justify-content:space-between;align-items:end;padding:0 32px;max-width:1400px;margin:0 auto 60px}
+  .games-counter{font-family:var(--ff-mono);font-size:12px;letter-spacing:.3em;color:var(--bone-400);text-transform:uppercase}
+  .games-counter .cur{color:var(--blood-500);font-size:48px;font-weight:300;letter-spacing:0;font-family:var(--ff-display)}
+  .games-counter .tot{font-size:20px;font-family:var(--ff-display)}
+
+  .games-track-wrap{position:relative;overflow:hidden;padding:0 0 40px}
+  .games-track{display:flex;gap:40px;padding:0 10vw;will-change:transform}
+  .game-card{
+    flex:0 0 560px;position:relative;
+    height:700px;
+    background:linear-gradient(180deg, #141212 0%, #080606 100%);
+    border:1px solid rgba(139,0,0,.18);
+    overflow:hidden;cursor:none;
+    transition:border-color .4s ease, transform .5s ease;
+  }
+  .game-card:hover{border-color:var(--blood-500)}
+  .game-cover{
+    position:relative;width:100%;height:65%;overflow:hidden;
+    background:#0a0707;
+  }
+  .game-cover::after{
+    content:"";position:absolute;inset:0;
+    background:linear-gradient(180deg, transparent 40%, rgba(5,5,5,.9) 100%);
+  }
+  .game-poster{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    background-size:cover;background-position:center top;
+    transition:transform .9s cubic-bezier(.2,.8,.2,1), filter .6s;
+    filter:contrast(1.1) saturate(.8) brightness(.75);
+  }
+  .game-card:hover .game-poster{transform:scale(1.06);filter:contrast(1.2) saturate(.85) brightness(.75)}
+  .game-poster-inner{
+    text-align:center;padding:32px;
+    font-family:var(--ff-display);font-style:italic;
+    color:rgba(255,235,215,.12);
+    font-size:128px;font-weight:600;line-height:.85;
+    letter-spacing:-.04em;
+    text-shadow:0 0 40px rgba(0,0,0,.8);
+    display:none;
+  }
+  .game-scan{
+    position:absolute;inset:0;background:
+      repeating-linear-gradient(0deg, transparent 0 2px, rgba(0,0,0,.3) 2px 3px);
+    mix-blend-mode:multiply;opacity:.5;pointer-events:none;
+  }
+  .game-year{
+    position:absolute;top:20px;left:20px;z-index:3;
+    font-family:var(--ff-mono);font-size:10px;letter-spacing:.35em;color:var(--bone-200);
+    background:rgba(0,0,0,.55);backdrop-filter:blur(4px);
+    padding:6px 12px;border:1px solid rgba(255,255,255,.08);text-transform:uppercase;
+  }
+  .game-id{
+    position:absolute;top:20px;right:20px;z-index:3;
+    font-family:var(--ff-mono);font-size:10px;letter-spacing:.25em;color:var(--bone-400);
+  }
+  .game-body{padding:36px 32px 32px;position:relative}
+  .game-num{
+    position:absolute;top:-70px;right:28px;
+    font-family:var(--ff-display);font-size:130px;font-weight:500;font-style:italic;
+    line-height:1;color:var(--blood-800);
+    opacity:.8;pointer-events:none;
+  }
+  .game-name{font-family:var(--ff-display);font-size:36px;font-weight:500;color:var(--bone-100);margin-bottom:8px;font-style:italic}
+  .game-tag{font-family:var(--ff-mono);font-size:10px;letter-spacing:.35em;color:var(--blood-500);text-transform:uppercase;margin-bottom:16px}
+  .game-desc{font-family:var(--ff-display);font-size:16px;line-height:1.6;color:var(--bone-400)}
+  .game-meta{
+    position:absolute;bottom:24px;left:32px;right:32px;
+    display:flex;justify-content:space-between;align-items:center;
+    font-family:var(--ff-mono);font-size:10px;letter-spacing:.3em;color:var(--bone-400);text-transform:uppercase;
+    padding-top:16px;border-top:1px solid rgba(139,0,0,.2);
+  }
+  .game-meta .arrow{color:var(--blood-500);transition:transform .3s}
+  .game-card:hover .game-meta .arrow{transform:translateX(6px)}
+
+  .games-controls{
+    display:flex;justify-content:space-between;align-items:center;padding:0 32px;max-width:1400px;margin:40px auto 0;
+  }
+  .games-progress{flex:1;height:1px;background:rgba(255,255,255,.08);margin:0 32px;position:relative}
+  .games-progress-bar{position:absolute;left:0;top:0;height:100%;background:var(--blood-500);width:10%;box-shadow:0 0 8px rgba(195,30,30,.6)}
+  .games-nav{display:flex;gap:12px}
+  .games-btn{
+    width:52px;height:52px;border:1px solid rgba(139,0,0,.4);background:transparent;
+    color:var(--bone-100);cursor:none;font-family:var(--ff-mono);font-size:18px;
+    transition:all .25s;display:flex;align-items:center;justify-content:center;
+  }
+  .games-btn:hover{border-color:var(--blood-400);background:var(--blood-900);box-shadow:0 0 18px rgba(195,30,30,.3)}
+
+  /* ============ CHARACTERS ============ */
+  .characters{
+    background:
+      radial-gradient(ellipse at 80% 20%, rgba(90,8,8,.18) 0%, transparent 50%),
+      radial-gradient(ellipse at 10% 80%, rgba(40,5,5,.2) 0%, transparent 50%),
+      #050505;
+    border-top:1px solid rgba(139,0,0,.15);
+  }
+  .chars-grid{
+    display:grid;grid-template-columns:repeat(5, 1fr);gap:0;
+    margin-top:80px;border-top:1px solid rgba(139,0,0,.2);
+    border-bottom:1px solid rgba(139,0,0,.2);
+  }
+  .char{
+    position:relative;padding:40px 24px 32px;
+    border-right:1px solid rgba(139,0,0,.15);
+    min-height:560px;
+    display:flex;flex-direction:column;
+    cursor:none;transition:background .4s;
+    overflow:hidden;
+  }
+  .char:last-child{border-right:none}
+  .char::before{
+    content:"";position:absolute;inset:0;
+    background:linear-gradient(180deg, transparent 0%, rgba(139,0,0,.08) 100%);
+    opacity:0;transition:opacity .5s;
+  }
+  .char:hover::before{opacity:1}
+  .char-portrait{
+    position:relative;width:100%;aspect-ratio:3/4;
+    background:linear-gradient(180deg, #1a1513 0%, #080606 100%);
+    border:1px solid rgba(200,180,140,.08);
+    margin-bottom:20px;overflow:hidden;
+    display:flex;align-items:flex-end;justify-content:center;
+    padding-bottom:24px;
+  }
+  .char-photo{
+    position:absolute;inset:0;
+    background-size:cover;background-position:center top;
+    filter:grayscale(.55) contrast(1.1) brightness(.75) sepia(.08);
+    transition:transform .9s cubic-bezier(.2,.8,.2,1), filter .5s;
+  }
+  .char:hover .char-photo{ filter:grayscale(.15) contrast(1.15) brightness(.95); transform:scale(1.04); }
+  .char-portrait::before{
+    content:"";position:absolute;inset:0;
+    background:
+      radial-gradient(ellipse at 50% 30%, rgba(200,160,120,.12) 0%, transparent 60%),
+      repeating-linear-gradient(0deg, transparent 0 3px, rgba(0,0,0,.4) 3px 4px);
+    opacity:.8;
+  }
+  .char-portrait::after{
+    content:"";position:absolute;inset:0;z-index:1;
+    background:
+      linear-gradient(180deg, transparent 45%, rgba(5,5,5,.9) 100%),
+      radial-gradient(ellipse at center, transparent 35%, rgba(5,5,5,.55) 100%);
+  }
+  .char-silhouette{
+    position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;
+    opacity:.45;
+  }
+  .char-silhouette svg{width:70%;height:auto;filter:drop-shadow(0 0 30px rgba(139,0,0,.25))}
+  .char-corner{
+    position:absolute;top:10px;left:10px;right:10px;
+    display:flex;justify-content:space-between;z-index:2;
+    font-family:var(--ff-mono);font-size:9px;letter-spacing:.25em;color:rgba(233,226,212,.5);
+    text-transform:uppercase;
+  }
+  .char-corner .dot{color:var(--blood-500)}
+  .char-label{
+    position:absolute;bottom:12px;left:12px;right:12px;z-index:2;
+    font-family:var(--ff-mono);font-size:9px;letter-spacing:.25em;
+    color:rgba(233,226,212,.4);text-transform:uppercase;
+    display:flex;justify-content:space-between;
+  }
+  .char-name{
+    font-family:var(--ff-display);font-size:28px;font-weight:500;
+    color:var(--bone-100);line-height:1;margin-bottom:4px;
+  }
+  .char-name .first{display:block;font-style:italic;color:var(--bone-200);font-size:16px;margin-bottom:4px;font-weight:400}
+  .char-role{font-family:var(--ff-mono);font-size:10px;letter-spacing:.3em;color:var(--blood-500);text-transform:uppercase;margin-top:10px}
+  .char-bio{font-family:var(--ff-display);font-size:14px;line-height:1.5;color:var(--bone-400);margin-top:10px}
+
+  /* ============ GALLERY ============ */
+  .gallery{background:#050505;padding:160px 0}
+  .gallery .section-head{padding:0 32px;max-width:1400px;margin:0 auto 60px}
+  .gal-grid{
+    display:grid;grid-template-columns:repeat(12, 1fr);
+    grid-auto-rows:120px;gap:6px;
+    padding:0 32px;max-width:1600px;margin:0 auto;
+  }
+  .gal-tile{
+    position:relative;overflow:hidden;cursor:none;
+    background:#0a0808;border:1px solid rgba(139,0,0,.12);
+  }
+  .gal-tile .img{
+    position:absolute;inset:0;
+    background-size:cover;background-position:center;
+    transition:transform 1s cubic-bezier(.2,.8,.2,1), filter .6s;
+    filter:grayscale(.5) contrast(1.15) brightness(.7);
+    background-color:#0a0606;
+  }
+  .gal-tile:hover .img{transform:scale(1.08);filter:grayscale(0) contrast(1.25) brightness(.85)}
+  .gal-tile::after{
+    content:"";position:absolute;inset:0;
+    background:
+      linear-gradient(180deg, transparent 60%, rgba(0,0,0,.7) 100%),
+      repeating-linear-gradient(0deg, transparent 0 2px, rgba(0,0,0,.25) 2px 3px);
+  }
+  .gal-caption{
+    position:absolute;left:12px;bottom:10px;z-index:2;
+    font-family:var(--ff-mono);font-size:9px;letter-spacing:.3em;color:rgba(233,226,212,.75);
+    text-transform:uppercase;
+  }
+  .gal-caption .n{color:var(--blood-400);margin-right:8px}
+  .gal-id{
+    position:absolute;top:8px;right:10px;z-index:2;
+    font-family:var(--ff-mono);font-size:9px;letter-spacing:.25em;color:rgba(233,226,212,.4);
+  }
+  /* explicit tile placements */
+  .gt-1{grid-column:span 5;grid-row:span 3}
+  .gt-2{grid-column:span 4;grid-row:span 2}
+  .gt-3{grid-column:span 3;grid-row:span 2}
+  .gt-4{grid-column:span 3;grid-row:span 2}
+  .gt-5{grid-column:span 4;grid-row:span 3}
+  .gt-6{grid-column:span 5;grid-row:span 2}
+  .gt-7{grid-column:span 3;grid-row:span 2}
+  .gt-8{grid-column:span 4;grid-row:span 2}
+  .gt-9{grid-column:span 5;grid-row:span 2}
+
+  /* LIGHTBOX */
+  .lb{
+    position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.94);
+    display:flex;align-items:center;justify-content:center;
+    opacity:0;pointer-events:none;transition:opacity .4s;
+    backdrop-filter:blur(6px);
+  }
+  .lb.open{opacity:1;pointer-events:auto}
+  .lb-inner{
+    position:relative;max-width:80vw;max-height:80vh;
+    width:900px;aspect-ratio:16/10;
+    background:#0a0606;border:1px solid var(--blood-700);
+    overflow:hidden;
+    transform:scale(.94);transition:transform .5s cubic-bezier(.2,.8,.2,1);
+  }
+  .lb.open .lb-inner{transform:scale(1)}
+  .lb-img{
+    position:absolute;inset:0;background-size:cover;background-position:center;
+    filter:contrast(1.15) saturate(.85);
+  }
+  .lb-img::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg, transparent 0 3px, rgba(0,0,0,.3) 3px 4px)}
+  .lb-hud{
+    position:absolute;inset:0;pointer-events:none;
+    padding:20px;display:flex;flex-direction:column;justify-content:space-between;
+    font-family:var(--ff-mono);font-size:11px;letter-spacing:.3em;color:var(--bone-200);
+    text-transform:uppercase;
+  }
+  .lb-hud .row{display:flex;justify-content:space-between}
+  .lb-hud .red{color:var(--blood-400)}
+  .lb-close{
+    position:absolute;top:20px;right:20px;z-index:3;
+    width:44px;height:44px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.6);
+    color:var(--bone-100);cursor:none;font-family:var(--ff-mono);font-size:16px;
+    display:flex;align-items:center;justify-content:center;pointer-events:auto;
+  }
+  .lb-close:hover{border-color:var(--blood-500);color:var(--blood-400)}
+  .lb-nav{
+    position:absolute;top:50%;width:48px;height:64px;transform:translateY(-50%);
+    background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.15);
+    color:var(--bone-100);cursor:none;font-family:var(--ff-mono);font-size:20px;
+    display:flex;align-items:center;justify-content:center;pointer-events:auto;z-index:3;
+  }
+  .lb-nav:hover{border-color:var(--blood-500);color:var(--blood-400)}
+  .lb-prev{left:-60px}
+  .lb-next{right:-60px}
+
+  /* ============ QUOTE PANEL ============ */
+  .quote{
+    padding:180px 32px;text-align:center;position:relative;
+    background:
+      radial-gradient(ellipse at center, rgba(70,5,5,.4) 0%, transparent 60%),
+      #050505;
+    border-top:1px solid rgba(139,0,0,.2);border-bottom:1px solid rgba(139,0,0,.2);
+  }
+  .quote-text{
+    font-family:var(--ff-display);font-weight:400;font-style:italic;
+    font-size:clamp(32px, 5vw, 64px);line-height:1.15;letter-spacing:-.01em;
+    color:var(--bone-100);max-width:1100px;margin:0 auto;
+  }
+  .quote-text .red{color:var(--blood-400)}
+  .quote-attr{
+    font-family:var(--ff-mono);font-size:11px;letter-spacing:.4em;color:var(--bone-400);
+    text-transform:uppercase;margin-top:40px;
+  }
+
+  /* ============ FOOTER ============ */
+  footer{
+    background:#030303;border-top:1px solid rgba(139,0,0,.2);
+    padding:80px 32px 40px;
+  }
+  .foot-inner{max-width:1400px;margin:0 auto}
+  .foot-grid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:60px;margin-bottom:80px}
+  .foot-brand{
+    font-family:var(--ff-display);font-size:44px;font-weight:500;color:var(--bone-100);
+    line-height:1;margin-bottom:16px;font-style:italic;
+  }
+  .foot-tag{font-family:var(--ff-mono);font-size:11px;letter-spacing:.3em;color:var(--bone-400);text-transform:uppercase;max-width:280px;line-height:1.8}
+  .foot-col h4{font-family:var(--ff-mono);font-size:10px;letter-spacing:.4em;color:var(--blood-500);text-transform:uppercase;margin-bottom:20px}
+  .foot-col a{display:block;font-family:var(--ff-display);font-size:16px;color:var(--bone-200);text-decoration:none;margin-bottom:10px;transition:color .2s}
+  .foot-col a:hover{color:var(--bone-100)}
+  .foot-bot{
+    display:flex;justify-content:space-between;align-items:center;
+    padding-top:30px;border-top:1px solid rgba(139,0,0,.15);
+    font-family:var(--ff-mono);font-size:10px;letter-spacing:.3em;color:var(--bone-400);text-transform:uppercase;
+  }
+  .foot-bot .umbrella{color:var(--blood-500)}
+
+  /* ============ TWEAKS PANEL ============ */
+  .tweaks{
+    position:fixed;right:24px;bottom:24px;z-index:9997;
+    background:rgba(10,8,8,.92);border:1px solid rgba(139,0,0,.35);
+    backdrop-filter:blur(8px);
+    padding:20px 22px;min-width:280px;
+    font-family:var(--ff-mono);
+    display:none;
+  }
+  .tweaks.visible{display:block}
+  .tweaks h5{font-size:10px;letter-spacing:.4em;color:var(--blood-500);text-transform:uppercase;margin-bottom:14px;display:flex;justify-content:space-between}
+  .tweaks h5 .close{color:var(--bone-400);cursor:none}
+  .tweak-row{margin-bottom:14px}
+  .tweak-row label{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.3em;color:var(--bone-200);text-transform:uppercase;margin-bottom:8px}
+  .tweak-row label span{color:var(--blood-400)}
+  .tweak-row input[type=range]{
+    width:100%;-webkit-appearance:none;appearance:none;background:transparent;cursor:none;
+  }
+  .tweak-row input[type=range]::-webkit-slider-runnable-track{height:2px;background:rgba(255,255,255,.15)}
+  .tweak-row input[type=range]::-moz-range-track{height:2px;background:rgba(255,255,255,.15)}
+  .tweak-row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--blood-500);margin-top:-6px;box-shadow:0 0 8px rgba(195,30,30,.6)}
+  .tweak-row input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--blood-500);border:none;box-shadow:0 0 8px rgba(195,30,30,.6)}
+
+  /* responsive */
+  @media (max-width: 1100px){
+    .chars-grid{grid-template-columns:repeat(2, 1fr)}
+    .char:nth-child(2n){border-right:none}
+    .char{border-bottom:1px solid rgba(139,0,0,.15)}
+    .about-grid{grid-template-columns:1fr}
+    .foot-grid{grid-template-columns:1fr 1fr;gap:40px}
+    .gal-grid{grid-template-columns:repeat(6,1fr)}
+    .gt-1,.gt-2,.gt-3,.gt-4,.gt-5,.gt-6,.gt-7,.gt-8,.gt-9{grid-column:span 3;grid-row:span 2}
+  }
+  @media (max-width: 680px){
+    .nav-links{display:none}
+    .hero-corner.tr,.hero-corner.br{display:none}
+    .games-head{flex-direction:column;align-items:flex-start;gap:30px}
+    .game-card{flex:0 0 85vw;height:600px}
+    .chars-grid{grid-template-columns:1fr}
+    .char{border-right:none}
+    .section{padding:100px 20px}
+  }
+</style>
+</head>
+<body>
+
+<!-- overlays -->
+<div class="vignette"></div>
+<div class="grain"></div>
+<div class="scratches"></div>
+<div class="cursor-glow" id="cursorGlow"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+<div class="cursor-dot" id="cursorDot"></div>
+
+<!-- NAV -->
+<nav class="nav" id="nav">
+  <div class="nav-brand">REC · Biohazard Archive</div>
+  <ul class="nav-links">
+    <li><a href="#about">About</a></li>
+    <li><a href="#games">Games</a></li>
+    <li><a href="#characters">Survivors</a></li>
+    <li><a href="#gallery">Gallery</a></li>
+  </ul>
+  <button class="nav-cta">Enter Facility</button>
+</nav>
+
+<!-- HERO -->
+<section class="hero" id="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-light" id="heroLight"></div>
+
+  <div class="hero-corner tl" data-fade>
+    <div><span class="k">// FILE</span> 00<span class="k">.</span>RE</div>
+    <div style="margin-top:6px">RACCOON CITY · ARKLAY MTS.</div>
+  </div>
+  <div class="hero-corner tr" data-fade>
+    <div><span class="k">//</span> SIGNAL <span style="color:#ff3b3b">●</span> LIVE</div>
+    <div style="margin-top:6px">37° 13′ N · 98° 45′ W</div>
+  </div>
+  <div class="hero-corner bl" data-fade>
+    <div><span class="k">UMBRELLA</span> CORP.</div>
+    <div style="margin-top:6px">PHARMACEUTICAL DIVISION</div>
+  </div>
+  <div class="hero-corner br" data-fade>
+    <div>OBSCURE INDEX <span class="k">0/13</span></div>
+    <div style="margin-top:6px">CLASSIFIED — LEVEL 6</div>
+  </div>
+
+  <div class="hero-content">
+    <div class="hero-eyebrow" data-fade>
+      <span class="line"></span>
+      <span>EST. 1996 · A BIOHAZARD ANTHOLOGY</span>
+      <span class="line"></span>
+    </div>
+
+    <h1 class="hero-title" id="heroTitle">
+      <span class="word"><span>Resident</span></span>
+      <span class="word italic"><span>Evil</span></span>
+    </h1>
+
+    <div class="hero-sub" data-fade>
+      <span class="rev">●</span> Thirty years of survival horror
+    </div>
+
+    <div class="hero-cta-row" data-fade>
+      <button class="btn" id="enterBtn">Enter the Archive</button>
+      <button class="btn btn-ghost">Read the Dossier</button>
+    </div>
+  </div>
+
+  <div class="hero-scroll" data-fade>
+    <span>Scroll</span>
+    <span class="pipe"></span>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section class="section about" id="about">
+  <div class="section-label">01 — Dossier</div>
+  <h2 class="section-title">A franchise forged in <span class="italic">fear.</span></h2>
+
+  <div class="about-grid" style="margin-top:64px">
+    <div class="about-text">
+      <p>Since 1996, Resident Evil has defined survival horror — turning the ordinary act of opening a door into an exercise in dread. What began as a single haunted mansion in the Arklay Mountains has spiralled into a sprawling mythology of viral outbreaks, pharmaceutical conspiracies, and the people who refuse to stop walking into the dark.</p>
+      <p>Across more than thirty titles, the series has reinvented itself again and again — fixed camera angles giving way to over-the-shoulder dread, then first-person claustrophobia, then the operatic excess of RE4's remake. The one constant: the idea that the worst horrors are the ones we engineered ourselves.</p>
+
+      <div class="about-stats">
+        <div class="stat"><div class="n">30<span class="sml">yrs</span></div><div class="l">Of survival horror</div></div>
+        <div class="stat"><div class="n">170<span class="sml">M+</span></div><div class="l">Units shipped</div></div>
+        <div class="stat"><div class="n">13</div><div class="l">Mainline entries</div></div>
+        <div class="stat"><div class="n">∞</div><div class="l">Times you've died</div></div>
+      </div>
+    </div>
+
+    <div class="timeline">
+      <div class="tl-item"><div class="tl-year">1996 · OUTBREAK</div><div class="tl-title">Resident Evil</div><div class="tl-note">The Spencer Mansion. Fixed cameras. Tank controls. A genre is named.</div></div>
+      <div class="tl-item"><div class="tl-year">1998 · RACCOON CITY</div><div class="tl-title">Resident Evil 2</div><div class="tl-note">Leon and Claire. A city consumed. The zenith of PS1-era dread.</div></div>
+      <div class="tl-item"><div class="tl-year">2005 · REINVENTION</div><div class="tl-title">Resident Evil 4</div><div class="tl-note">Over-the-shoulder. A rural Spanish nightmare. Action-horror born.</div></div>
+      <div class="tl-item"><div class="tl-year">2017 · FIRST PERSON</div><div class="tl-title">Resident Evil 7: Biohazard</div><div class="tl-note">The Baker estate. A return to claustrophobia, now through your own eyes.</div></div>
+      <div class="tl-item"><div class="tl-year">2021 · VILLAGE</div><div class="tl-title">Resident Evil Village</div><div class="tl-note">Gothic fairytale. Castle Dimitrescu. The franchise at its most operatic.</div></div>
+      <div class="tl-item"><div class="tl-year">2023 · REMAKE ERA</div><div class="tl-title">Resident Evil 4 Remake</div><div class="tl-note">The classic, rebuilt. Proof the past can still make us flinch.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- GAMES -->
+<section class="games" id="games">
+  <div class="games-head">
+    <div>
+      <div class="section-label">02 — Compendium</div>
+      <h2 class="section-title">Major <span class="italic">entries.</span></h2>
+    </div>
+    <div class="games-counter"><span class="cur" id="gameCur">01</span> <span class="tot">/ 08</span></div>
+  </div>
+
+  <div class="games-track-wrap">
+    <div class="games-track" id="gamesTrack">
+      <!-- cards injected by JS -->
+    </div>
+  </div>
+
+  <div class="games-controls">
+    <div class="games-label" style="font-family:var(--ff-mono);font-size:10px;letter-spacing:.3em;color:var(--bone-400);text-transform:uppercase">Drag · Scroll · Navigate</div>
+    <div class="games-progress"><div class="games-progress-bar" id="gamesProgBar"></div></div>
+    <div class="games-nav">
+      <button class="games-btn" id="gamesPrev" aria-label="Previous">◄</button>
+      <button class="games-btn" id="gamesNext" aria-label="Next">►</button>
+    </div>
+  </div>
+</section>
+
+<!-- QUOTE -->
+<section class="quote">
+  <div class="quote-text" data-split-quote>
+    "You were <span class="red">almost</span> a Jill sandwich." <br/>
+    Everything begins with a door you shouldn't open.
+  </div>
+  <div class="quote-attr">— S.T.A.R.S. ALPHA TEAM · CASE FILE 001</div>
+</section>
+
+<!-- CHARACTERS -->
+<section class="section characters" id="characters">
+  <div class="section-label">03 — Survivors</div>
+  <h2 class="section-title">Those who kept <span class="italic">walking.</span></h2>
+  <p class="section-desc" style="margin-top:24px">Six names that outlived Raccoon City, the Spencer estate, the Baker house, and a dozen other places that should have killed them. They're still walking. They always have been.</p>
+
+  <div class="chars-grid" id="charsGrid">
+    <!-- injected -->
+  </div>
+</section>
+
+<!-- GALLERY -->
+<section class="gallery" id="gallery">
+  <div class="section-head">
+    <div class="section-label">04 — Archive</div>
+    <h2 class="section-title">Evidence <span class="italic">room.</span></h2>
+    <p class="section-desc" style="margin-top:24px">Recovered stills from thirty years of outbreak. Click any frame to enlarge.</p>
+  </div>
+
+  <div class="gal-grid" id="galGrid">
+    <!-- injected -->
+  </div>
+</section>
+
+<!-- LIGHTBOX -->
+<div class="lb" id="lb">
+  <button class="lb-nav lb-prev" id="lbPrev">◄</button>
+  <div class="lb-inner">
+    <div class="lb-img" id="lbImg"></div>
+    <div class="lb-hud">
+      <div class="row"><span class="red">● REC</span><span id="lbId">FRAME 01/09</span></div>
+      <div class="row"><span id="lbCap">Raccoon City</span><span>ARCHIVE · LVL 6</span></div>
+    </div>
+    <button class="lb-close" id="lbClose">✕</button>
+  </div>
+  <button class="lb-nav lb-next" id="lbNext">►</button>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="foot-inner">
+    <div class="foot-grid">
+      <div>
+        <div class="foot-brand">Resident <span style="color:var(--blood-500)">Evil.</span></div>
+        <div class="foot-tag">A fan-made archival tribute to thirty years of survival horror. No official affiliation with Capcom.</div>
+      </div>
+      <div class="foot-col">
+        <h4>Archive</h4>
+        <a href="#about">Dossier</a>
+        <a href="#games">Compendium</a>
+        <a href="#characters">Survivors</a>
+        <a href="#gallery">Evidence</a>
+      </div>
+      <div class="foot-col">
+        <h4>Series</h4>
+        <a href="#">Mainline</a>
+        <a href="#">Remakes</a>
+        <a href="#">Spin-offs</a>
+        <a href="#">Films</a>
+      </div>
+      <div class="foot-col">
+        <h4>Transmit</h4>
+        <a href="#">Emergency Line</a>
+        <a href="#">S.T.A.R.S. Dispatch</a>
+        <a href="#">BSAA Reports</a>
+      </div>
+    </div>
+    <div class="foot-bot">
+      <div>© 2026 · <span class="umbrella">UMBRELLA</span> ARCHIVAL INITIATIVE</div>
+      <div>BUILD v3.7.11 · CLASSIFIED</div>
+    </div>
+  </div>
+</footer>
+
+<!-- Tweaks panel -->
+<div class="tweaks" id="tweaks">
+  <h5>Tweaks <span class="close" id="tweaksClose">✕</span></h5>
+  <div class="tweak-row">
+    <label>Grain / Scratches <span id="grainVal">35%</span></label>
+    <input type="range" id="grainSlider" min="0" max="100" step="1" value="35"/>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   RE: BIOHAZARD ARCHIVE — motion + interactions
+   ============================================================ */
+
+gsap.registerPlugin(ScrollTrigger);
+
+/* ---------- TWEAKS ---------- */
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "grainAmount": 67
+}/*EDITMODE-END*/;
+
+function applyGrain(v){
+  document.documentElement.style.setProperty('--grain-amount', (v/100).toFixed(2));
+  const el = document.getElementById('grainVal');
+  if(el) el.textContent = Math.round(v) + '%';
+}
+applyGrain(TWEAK_DEFAULTS.grainAmount);
+
+// edit-mode protocol
+window.addEventListener('message', (e) => {
+  const d = e.data || {};
+  if(d.type === '__activate_edit_mode') document.getElementById('tweaks').classList.add('visible');
+  if(d.type === '__deactivate_edit_mode') document.getElementById('tweaks').classList.remove('visible');
+});
+try { window.parent.postMessage({type:'__edit_mode_available'}, '*'); } catch(e){}
+
+document.getElementById('tweaksClose').addEventListener('click', () => {
+  document.getElementById('tweaks').classList.remove('visible');
+});
+const grainSlider = document.getElementById('grainSlider');
+grainSlider.addEventListener('input', (e) => {
+  const v = +e.target.value;
+  applyGrain(v);
+  try{ window.parent.postMessage({type:'__edit_mode_set_keys', edits:{grainAmount:v}}, '*'); }catch(err){}
+});
+
+/* ---------- CUSTOM CURSOR ---------- */
+const glow = document.getElementById('cursorGlow');
+const dot = document.getElementById('cursorDot');
+const ring = document.getElementById('cursorRing');
+let mx = innerWidth/2, my = innerHeight/2, gx = mx, gy = my, rx = mx, ry = my;
+
+window.addEventListener('mousemove', (e) => { mx = e.clientX; my = e.clientY; });
+window.addEventListener('mouseleave', () => { glow.style.opacity = 0; dot.style.opacity = 0; ring.style.opacity = 0; });
+window.addEventListener('mouseenter', () => { glow.style.opacity = 1; dot.style.opacity = 1; ring.style.opacity = 1; });
+
+gsap.ticker.add(() => {
+  gx += (mx - gx) * 0.12;
+  gy += (my - gy) * 0.12;
+  rx += (mx - rx) * 0.22;
+  ry += (my - ry) * 0.22;
+  glow.style.transform = `translate(${gx}px, ${gy}px) translate(-50%,-50%)`;
+  ring.style.transform = `translate(${rx}px, ${ry}px) translate(-50%,-50%)`;
+  dot.style.transform  = `translate(${mx}px, ${my}px) translate(-50%,-50%)`;
+});
+
+// intensify on hover of interactive
+document.querySelectorAll('button, a, .game-card, .char, .gal-tile').forEach(el => {
+  el.addEventListener('mouseenter', () => gsap.to(ring, {scale:1.6, borderColor:'rgba(255,100,100,.85)', duration:.25}));
+  el.addEventListener('mouseleave', () => gsap.to(ring, {scale:1, borderColor:'rgba(255,80,80,.55)', duration:.25}));
+});
+
+/* ---------- NAV SCROLL STATE ---------- */
+const nav = document.getElementById('nav');
+ScrollTrigger.create({
+  start:'top -40',
+  end:'max',
+  onUpdate:(self) => {
+    nav.classList.toggle('scrolled', self.scroll() > 40);
+  }
+});
+
+/* ---------- HERO INTRO (flickering emergency light + logo reveal) ---------- */
+const heroTitle = document.getElementById('heroTitle');
+const heroLight = document.getElementById('heroLight');
+
+// split words for stagger
+const words = heroTitle.querySelectorAll('.word > span');
+gsap.set(words, { y:'110%' });
+gsap.set('[data-fade]', { opacity:0, y: 16 });
+gsap.set(heroLight, { opacity: 0 });
+
+const introTl = gsap.timeline({ defaults:{ ease:'power3.out' } });
+
+// Step 1: a few flickers of the emergency light
+introTl
+  .to(heroLight, {opacity:.2, duration:.08})
+  .to(heroLight, {opacity:0, duration:.08})
+  .to(heroLight, {opacity:.85, duration:.08})
+  .to(heroLight, {opacity:.1, duration:.12})
+  .to(heroLight, {opacity:1, duration:.4, ease:'power2.out'})
+  // Step 2: title rises in
+  .to(words, { y:'0%', duration:1.1, stagger:.14, ease:'power4.out' }, '-=.2')
+  // Step 3: supporting chrome fades in
+  .to('[data-fade]', { opacity:1, y:0, duration:.9, stagger:.05, ease:'power2.out' }, '-=.6');
+
+/* Subtle parallax on hero title */
+gsap.to('.hero-title', {
+  yPercent: 24, ease:'none',
+  scrollTrigger:{ trigger:'.hero', start:'top top', end:'bottom top', scrub:true }
+});
+gsap.to('.hero-bg', {
+  yPercent: 12, ease:'none',
+  scrollTrigger:{ trigger:'.hero', start:'top top', end:'bottom top', scrub:true }
+});
+
+/* ---------- GENERIC SECTION REVEALS ---------- */
+gsap.utils.toArray('.section-title, .section-desc, .about-text p, .about-stats .stat').forEach(el => {
+  gsap.from(el, {
+    opacity:0, y:40, duration:1, ease:'power3.out',
+    scrollTrigger:{ trigger:el, start:'top 85%' }
+  });
+});
+gsap.utils.toArray('.tl-item').forEach((el,i) => {
+  gsap.to(el, {
+    opacity:1, x:0, duration:.8, ease:'power3.out',
+    scrollTrigger:{ trigger:el, start:'top 88%' }
+  });
+});
+
+/* ---------- GAMES — DATA + HORIZONTAL SCROLL ---------- */
+const GAMES = [
+  { num:'01', id:'RE-01-1996', year:1996, name:'Resident Evil', tag:'Survival Horror · PS1', desc:'The Spencer Mansion. The beginning. Tank controls, fixed cameras, and the door-loading screen that taught a generation what dread feels like.', accent:'#8b0000', cover:'https://cdn.akamai.steamstatic.com/steam/apps/304240/library_600x900.jpg' },
+  { num:'02', id:'RE-02-1998', year:1998, name:'Resident Evil 2', tag:'Raccoon City · PS1', desc:'Leon Kennedy\'s first day on the job. Claire Redfield\'s search for her brother. A city sinks into the T-Virus and never comes back up.', accent:'#a31212', cover:'https://cdn.akamai.steamstatic.com/steam/apps/883710/library_600x900.jpg' },
+  { num:'03', id:'RE-03-1999', year:1999, name:'Resident Evil 3: Nemesis', tag:'Last Escape · PS1', desc:'Jill Valentine, alone in a dying city, hunted by something that says her name.', accent:'#6b0d0d', cover:'https://cdn.akamai.steamstatic.com/steam/apps/952060/library_600x900.jpg' },
+  { num:'04', id:'RE-04-2005', year:2005, name:'Resident Evil 4', tag:'Reinvention · GCN', desc:'A remote Spanish village. An over-the-shoulder camera. A reinvention so complete the genre never recovered.', accent:'#c41e1e', cover:'https://cdn.akamai.steamstatic.com/steam/apps/254700/library_600x900.jpg' },
+  { num:'05', id:'RE-05-2017', year:2017, name:'Resident Evil 7: Biohazard', tag:'First Person · Multi', desc:'The Baker estate in rural Louisiana. Claustrophobia returns — now through your own eyes.', accent:'#4a0a0a', cover:'https://cdn.akamai.steamstatic.com/steam/apps/418370/library_600x900.jpg' },
+  { num:'06', id:'RE-06-2019', year:2019, name:'Resident Evil 2 Remake', tag:'Remake · RE Engine', desc:'The city, rebuilt. Mr. X, relentless. A generation of horror fans reintroduced to a twenty-year-old nightmare.', accent:'#a31212', cover:'https://cdn.akamai.steamstatic.com/steam/apps/883710/library_600x900.jpg' },
+  { num:'07', id:'RE-07-2021', year:2021, name:'Resident Evil Village', tag:'Gothic · Multi', desc:'Ethan Winters in a Carpathian nightmare. Castle Dimitrescu. Werewolves. An operatic, fairytale horror.', accent:'#8b0000', cover:'https://cdn.akamai.steamstatic.com/steam/apps/1196590/library_600x900.jpg' },
+  { num:'08', id:'RE-08-2023', year:2023, name:'Resident Evil 4 Remake', tag:'Remake · RE Engine', desc:'The reinvention, reinvented. Leon returns to the village. The ganados are still waiting.', accent:'#c41e1e', cover:'https://cdn.akamai.steamstatic.com/steam/apps/2050650/library_600x900.jpg' },
+];
+
+const track = document.getElementById('gamesTrack');
+track.innerHTML = GAMES.map((g,i) => `
+  <article class="game-card" data-idx="${i}">
+    <div class="game-cover">
+      <div class="game-poster" style="background-color:${g.accent}22;background-image:url('${g.cover}')"></div>
+      <div class="game-scan"></div>
+      <div class="game-year">${g.year}</div>
+      <div class="game-id">${g.id}</div>
+    </div>
+    <div class="game-body">
+      <div class="game-num">${g.num}</div>
+      <div class="game-tag">${g.tag}</div>
+      <div class="game-name">${g.name}</div>
+      <div class="game-desc">${g.desc}</div>
+    </div>
+    <div class="game-meta">
+      <span>FILE · ${g.id}</span>
+      <span>Open Dossier <span class="arrow">→</span></span>
+    </div>
+  </article>
+`).join('');
+
+// Horizontal scroll on games section
+const gamesSection = document.querySelector('.games');
+const gamesProgBar = document.getElementById('gamesProgBar');
+const gameCur = document.getElementById('gameCur');
+
+const CARD_W = 600; // 560 + 40 gap
+function totalScroll(){ return track.scrollWidth - innerWidth; }
+
+ScrollTrigger.create({
+  trigger: gamesSection,
+  start: 'top top',
+  end: () => `+=${totalScroll() + 200}`,
+  pin: true,
+  scrub: .6,
+  anticipatePin: 1,
+  onUpdate: (self) => {
+    const x = -self.progress * totalScroll();
+    gsap.set(track, { x });
+    gamesProgBar.style.width = (10 + self.progress * 90) + '%';
+    const idx = Math.min(GAMES.length, Math.max(1, Math.round(self.progress * (GAMES.length - 1)) + 1));
+    gameCur.textContent = String(idx).padStart(2,'0');
+  },
+  invalidateOnRefresh: true
+});
+
+// prev / next buttons nudge the scroll
+function scrollByCards(dir){
+  const st = ScrollTrigger.getAll().find(x => x.vars && x.vars.pin === true && x.trigger === gamesSection);
+  if(!st) return;
+  const range = st.end - st.start;
+  const step = range / GAMES.length;
+  window.scrollTo({ top: window.scrollY + dir * step, behavior:'smooth' });
+}
+document.getElementById('gamesPrev').addEventListener('click', () => scrollByCards(-1));
+document.getElementById('gamesNext').addEventListener('click', () => scrollByCards(1));
+
+// subtle card parallax on hover
+document.querySelectorAll('.game-card').forEach(card => {
+  const poster = card.querySelector('.game-poster');
+  card.addEventListener('mousemove', (e) => {
+    const r = card.getBoundingClientRect();
+    const rx = ((e.clientX - r.left)/r.width - .5) * 8;
+    const ry = ((e.clientY - r.top)/r.height - .5) * 8;
+    gsap.to(poster, { x:rx, y:ry, duration:.6, ease:'power2.out' });
+  });
+  card.addEventListener('mouseleave', () => gsap.to(poster, { x:0, y:0, duration:.8, ease:'power2.out' }));
+});
+
+/* ---------- CHARACTERS ---------- */
+const CHARS = [
+  { first:'Leon S.', last:'Kennedy', role:'Federal Agent · D.S.O.', code:'ID · RPD-1998', bio:'Rookie cop on his first day. Twenty-eight years later, still running.', photo:'https://www.svg.com/img/gallery/the-worst-things-resident-evils-leon-kennedy-has-ever-done/intro-1657287618.jpg' },
+  { first:'Jill', last:'Valentine', role:'S.T.A.R.S. · B.S.A.A.', code:'ID · STARS-A02', bio:'Master of unlocking. Survivor of the mansion, the city, and the Nemesis.', photo:'https://static.wikia.nocookie.net/zombie/images/8/87/Jill_Valentine.jpeg' },
+  { first:'Chris', last:'Redfield', role:'B.S.A.A. Captain', code:'ID · STARS-A01', bio:'Punches boulders. Takes no prisoners. Carries the weight of every outbreak.', photo:'https://i.pinimg.com/736x/b1/a8/a2/b1a8a2786af186d2ba4e24ae5ec60efb.jpg' },
+  { first:'Claire', last:'Redfield', role:'TerraSave · Operative', code:'ID · TS-0299', bio:'Came looking for her brother. Never stopped walking into the dark.', photo:'https://static.wikia.nocookie.net/zombie/images/c/ce/Claire_Redfield.jpg' },
+  { first:'Ada', last:'Wong', role:'Unknown Affiliation', code:'ID · CLASSIFIED', bio:'Spy. Mercenary. Sometimes ally. Always the reason things complicate.', photo:'https://i.pinimg.com/736x/33/c0/67/33c06721665c25081ccb40fa18444c96.jpg' },
+];
+
+const SIL = {
+  man: `<svg viewBox="0 0 100 130"><g fill="#1a1513"><ellipse cx="50" cy="30" rx="14" ry="16"/><path d="M30 60 Q50 48 70 60 L75 130 L25 130 Z"/><path d="M20 75 L30 62 L35 100 L28 105 Z"/><path d="M80 75 L70 62 L65 100 L72 105 Z"/></g></svg>`,
+  man2: `<svg viewBox="0 0 100 130"><g fill="#1a1513"><ellipse cx="50" cy="28" rx="15" ry="16"/><path d="M26 58 Q50 44 74 58 L80 130 L20 130 Z"/><path d="M18 80 L26 60 L32 102 L24 108 Z"/><path d="M82 80 L74 60 L68 102 L76 108 Z"/></g></svg>`,
+  woman: `<svg viewBox="0 0 100 130"><g fill="#1a1513"><path d="M36 18 Q50 10 64 18 Q68 34 60 44 L40 44 Q32 34 36 18 Z"/><path d="M34 58 Q50 48 66 58 L72 130 L28 130 Z"/><path d="M22 78 L34 60 L38 100 L30 106 Z"/><path d="M78 78 L66 60 L62 100 L70 106 Z"/></g></svg>`,
+  woman2: `<svg viewBox="0 0 100 130"><g fill="#1a1513"><ellipse cx="50" cy="26" rx="13" ry="15"/><path d="M32 42 Q50 38 68 42 L70 58 L30 58 Z" opacity=".6"/><path d="M33 60 Q50 50 67 60 L73 130 L27 130 Z"/><path d="M23 78 L33 62 L38 102 L30 106 Z"/><path d="M77 78 L67 62 L62 102 L70 106 Z"/></g></svg>`,
+  woman3: `<svg viewBox="0 0 100 130"><g fill="#1a1513"><ellipse cx="50" cy="28" rx="12" ry="15"/><path d="M30 44 Q50 40 70 44 L72 62 L28 62 Z" opacity=".5"/><path d="M34 62 Q50 52 66 62 L72 130 L28 130 Z"/><path d="M24 80 L34 64 L38 102 L30 108 Z"/><path d="M76 80 L66 64 L62 102 L70 108 Z"/></g></svg>`,
+};
+
+const charsGrid = document.getElementById('charsGrid');
+charsGrid.innerHTML = CHARS.map((c, i) => `
+  <article class="char" data-idx="${i}">
+    <div class="char-portrait">
+      <div class="char-corner"><span><span class="dot">●</span> REC</span><span>0${i+1}/05</span></div>
+      ${c.photo ? `<div class="char-photo" style="background-image:url('${c.photo}')"></div>` : `<div class="char-silhouette">${SIL[c.silhouette] || SIL.man}</div>`}
+      <div class="char-label"><span>${c.code}</span><span>ARCHIVE</span></div>
+    </div>
+    <div>
+      <div class="char-name"><span class="first">${c.first}</span>${c.last}</div>
+      <div class="char-role">${c.role}</div>
+      <div class="char-bio">${c.bio}</div>
+    </div>
+  </article>
+`).join('');
+
+// scroll reveal
+gsap.utils.toArray('.char').forEach((el,i) => {
+  gsap.from(el, {
+    opacity:0, y:60, duration:.9, ease:'power3.out',
+    delay: i * 0.08,
+    scrollTrigger:{ trigger:'.chars-grid', start:'top 80%' }
+  });
+});
+
+// character portrait parallax
+document.querySelectorAll('.char').forEach(card => {
+  const sil = card.querySelector('.char-silhouette, .char-photo');
+  if(!sil) return;
+  card.addEventListener('mousemove', (e) => {
+    const r = card.getBoundingClientRect();
+    const rx = ((e.clientX - r.left)/r.width - .5) * 12;
+    const ry = ((e.clientY - r.top)/r.height - .5) * 12;
+    gsap.to(sil, { x:rx, y:ry, duration:.7, ease:'power2.out' });
+  });
+  card.addEventListener('mouseleave', () => gsap.to(sil, { x:0, y:0, duration:.9, ease:'power2.out' }));
+});
+
+/* ---------- GALLERY ---------- */
+// Programmatic "stylized" frames — colored panels with captions that evoke RE locations.
+const FRAMES = [
+  { cap:'Raccoon City · 1998', tone:'#521212', id:'RC-1998', tile:'gt-1', photo:'https://static.wikia.nocookie.net/residentevil/images/8/87/RCDIhellfire.png' },
+  { cap:'Spencer Mansion · W. Wing', tone:'#3a1a10', id:'SM-001', tile:'gt-2', photo:'https://static.wikia.nocookie.net/residentevil/images/d/d8/Mansion_front.jpg' },
+  { cap:'R.P.D. · 2F Corridor', tone:'#2a1a14', id:'RPD-17', tile:'gt-3', photo:'https://static.wikia.nocookie.net/residentevil/images/4/4d/R11904.JPG' },
+  { cap:'Umbrella Lab · B4', tone:'#1a2a2a', id:'UMB-B4', tile:'gt-4', photo:'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTD6Ii2o7zPl6BTxLYMtQqf-bf0Sq44da5CAQ&s' },
+  { cap:'Village · Dimitrescu Castle', tone:'#2a1212', id:'CD-058', tile:'gt-5', photo:'https://static.wikia.nocookie.net/residentevil/images/e/ed/Resident_Evil_8_announcement_trailer_screenshot_3.jpg' },
+  { cap:'Los Illuminados · Valley', tone:'#3a2a14', id:'LI-122', tile:'gt-6', photo:'https://static.wikia.nocookie.net/residentevil/images/6/69/Resident_Evil_4_Castle_-_Temple_1.png/revision/latest/scale-to-width-down/1200?cb=20211123120009' },
+  { cap:'Sheena Island · Docks', tone:'#141820', id:'SI-003', tile:'gt-7', photo:'https://residentevilpodcast.com/wp-content/uploads/2021/08/sheenaisland.jpg' },
+  { cap:'Baker Estate · Dulvey', tone:'#2a1a10', id:'BH-003', tile:'gt-8', photo:'https://static.wikia.nocookie.net/residentevil/images/6/6d/RE7_Baker_ranch_map_fanart.jpg' },
+  { cap:'Arklay Mountains · Night', tone:'#1a2218', id:'ARK-09', tile:'gt-9', photo:'https://static.wikia.nocookie.net/residentevil/images/d/d5/WTRC_-_ArklayMountains.png' },
+];
+
+const galGrid = document.getElementById('galGrid');
+galGrid.innerHTML = FRAMES.map((f,i) => `
+  <div class="gal-tile ${f.tile}" data-idx="${i}">
+    <div class="img" style="background-image:linear-gradient(180deg, rgba(5,5,5,.2) 0%, rgba(5,5,5,.7) 100%), url('${f.photo}')"></div>
+    <div class="gal-id">FRAME ${String(i+1).padStart(2,'0')}/09</div>
+    <div class="gal-caption"><span class="n">●</span>${f.cap} · ${f.id}</div>
+  </div>
+`).join('');
+
+gsap.utils.toArray('.gal-tile').forEach((el,i) => {
+  gsap.from(el, {
+    opacity:0, y:40, scale:.96, duration:.8, ease:'power3.out',
+    delay: (i % 3) * 0.06,
+    scrollTrigger:{ trigger:el, start:'top 88%' }
+  });
+});
+
+/* Lightbox */
+const lb = document.getElementById('lb');
+const lbImg = document.getElementById('lbImg');
+const lbCap = document.getElementById('lbCap');
+const lbId = document.getElementById('lbId');
+let lbIdx = 0;
+
+function openLB(i){
+  lbIdx = i;
+  const f = FRAMES[i];
+  lbImg.style.backgroundImage = `linear-gradient(180deg, rgba(0,0,0,.15) 0%, rgba(0,0,0,.55) 100%), url('${f.photo}')`;
+  lbImg.style.backgroundColor = '#0a0606';
+  lbCap.textContent = f.cap;
+  lbId.textContent = `FRAME ${String(i+1).padStart(2,'0')}/09`;
+  lb.classList.add('open');
+}
+function closeLB(){ lb.classList.remove('open'); }
+function navLB(d){ openLB((lbIdx + d + FRAMES.length) % FRAMES.length); }
+
+document.querySelectorAll('.gal-tile').forEach(t => t.addEventListener('click', () => openLB(+t.dataset.idx)));
+document.getElementById('lbClose').addEventListener('click', closeLB);
+document.getElementById('lbPrev').addEventListener('click', () => navLB(-1));
+document.getElementById('lbNext').addEventListener('click', () => navLB(1));
+lb.addEventListener('click', (e) => { if(e.target === lb) closeLB(); });
+window.addEventListener('keydown', (e) => {
+  if(!lb.classList.contains('open')) return;
+  if(e.key === 'Escape') closeLB();
+  if(e.key === 'ArrowLeft') navLB(-1);
+  if(e.key === 'ArrowRight') navLB(1);
+});
+
+/* ---------- SMOOTH ANCHOR SCROLL ---------- */
+document.querySelectorAll('.nav-links a, .nav-cta').forEach(a => {
+  a.addEventListener('click', (e) => {
+    const href = a.getAttribute('href');
+    if(!href || !href.startsWith('#')) return;
+    e.preventDefault();
+    const t = document.querySelector(href) || document.getElementById('games');
+    if(t) window.scrollTo({ top: t.offsetTop - 40, behavior: 'smooth' });
+  });
+});
+document.getElementById('enterBtn').addEventListener('click', () => {
+  const t = document.getElementById('about');
+  window.scrollTo({ top: t.offsetTop - 40, behavior:'smooth' });
+});
+
+/* ---------- REFRESH ScrollTrigger after load ---------- */
+window.addEventListener('load', () => ScrollTrigger.refresh());
+</script>
+
+</body>
+</html>
